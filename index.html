@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>10種水果英語學習網站</title>
+    <style>
+        body { font-family: "Microsoft JhengHei", Arial; text-align: center; background-color: #f0f8ff; margin: 0; padding: 20px; }
+        .container { background: white; max-width: 600px; margin: auto; padding: 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; margin-bottom: 10px; }
+        #webcam-container { margin: 20px auto; border: 5px solid #fff; border-radius: 15px; overflow: hidden; width: 300px; height: 300px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        #display-box { font-size: 42px; font-weight: bold; color: #ff6b6b; margin: 20px; min-height: 50px; }
+        #input-area { margin-top: 20px; display: none; }
+        input { font-size: 24px; padding: 12px; width: 250px; border: 3px solid #ddd; border-radius: 50px; text-align: center; outline: none; transition: 0.3s; }
+        input:focus { border-color: #4ecdc4; }
+        #result-msg { font-size: 24px; margin-top: 15px; font-weight: bold; height: 30px; }
+        .footer-hint { color: #95a5a6; font-size: 14px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🍓 水果英語學習通 🍍</h1>
+    <p>請在鏡頭前出示水果卡片</p>
+    
+    <div id="webcam-container"></div>
+    
+    <div id="display-box">載入 AI 中...</div>
+
+    <div id="input-area">
+        <p>請拼出這個單字：</p>
+        <input type="text" id="user-input" placeholder="在這裡輸入..." autocomplete="off">
+        <div id="result-msg"></div>
+    </div>
+    
+    <p class="footer-hint">支援：蘋果、香蕉、橘子、梨子、草莓、鳳梨、奇異果、櫻桃、西瓜、檸檬</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<script>
+    // 這裡使用你提供的模型連結
+    const URL = "https://teachablemachine.withgoogle.com/models/2S0MPHb8f/"; 
+
+    // 10 種水果的翻譯字典
+    const dictionary = {
+        "apple": "蘋果",
+        "banana": "香蕉",
+        "orange": "橘子",
+        "pear": "梨子",
+        "strawberry": "草莓",
+        "pineapple": "鳳梨",
+        "kiwi": "奇異果",
+        "cherry": "櫻桃",
+        "watermelon": "西瓜",
+        "lemon": "檸檬"
+    };
+
+    let model, webcam, currentTarget = "";
+
+    async function init() {
+        try {
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
+            model = await tmImage.load(modelURL, metadataURL);
+            
+            webcam = new tmImage.Webcam(300, 300, true); 
+            await webcam.setup(); 
+            await webcam.play();
+            document.getElementById("webcam-container").appendChild(webcam.canvas);
+            document.getElementById("display-box").innerText = "準備好了！";
+            window.requestAnimationFrame(loop);
+        } catch (e) {
+            document.getElementById("display-box").innerText = "載入失敗，請檢查網址或相機";
+        }
+    }
+
+    async function loop() {
+        webcam.update();
+        await predict();
+        window.requestAnimationFrame(loop);
+    }
+
+    async function predict() {
+        const prediction = await model.predict(webcam.canvas);
+        let bestMatch = "";
+        let highestProb = 0;
+
+        for (let i = 0; i < prediction.length; i++) {
+            if (prediction[i].probability > 0.9) {
+                bestMatch = prediction[i].className;
+            }
+        }
+
+        // 偵測到新物體（且不是背景）
+        if (bestMatch !== "" && bestMatch !== "background" && bestMatch !== currentTarget) {
+            currentTarget = bestMatch;
+            let chinese = dictionary[bestMatch.toLowerCase()] || "辨識中";
+            
+            // 1. 顯示文字
+            document.getElementById("display-box").innerText = `${chinese} ${bestMatch.toUpperCase()}`;
+            
+            // 2. 語音朗讀
+            window.speechSynthesis.cancel();
+            let utterance = new SpeechSynthesisUtterance(bestMatch);
+            utterance.lang = 'en-US';
+            window.speechSynthesis.speak(utterance);
+
+            // 3. 顯示輸入區並清空
+            document.getElementById("input-area").style.display = "block";
+            document.getElementById("user-input").value = "";
+            document.getElementById("result-msg").innerText = "";
+            document.getElementById("user-input").focus();
+        }
+    }
+
+    // 判斷對錯
+    document.getElementById("user-input").addEventListener("input", function(e) {
+        let userTyped = e.target.value.toLowerCase().trim();
+        let goal = currentTarget.toLowerCase();
+
+        if (userTyped === goal) {
+            document.getElementById("result-msg").innerText = "✅ 太棒了！拼寫正確！";
+            document.getElementById("result-msg").style.color = "#27ae60";
+        } else if (goal.startsWith(userTyped)) {
+            document.getElementById("result-msg").innerText = "✍️ 拼寫中...";
+            document.getElementById("result-msg").style.color = "#f39c12";
+        } else {
+            document.getElementById("result-msg").innerText = "❌ 好像拼錯囉！";
+            document.getElementById("result-msg").style.color = "#e74c3c";
+        }
+    });
+
+    init();
+</script>
+</body>
+</html>
